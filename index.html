@@ -1107,10 +1107,42 @@ table.sci-table tbody tr.row-selected:hover { background: var(--color-highlight-
   border: 0;
   border-radius: 0;
 }
-.sky-stage.is-pseudo-fs .sky-hud-top {
+.sky-stage.is-in-fs .sky-hud-top {
   top: max(8px, env(safe-area-inset-top, 8px));
   left: max(8px, env(safe-area-inset-left, 8px));
   right: max(8px, env(safe-area-inset-right, 8px));
+}
+.sky-hud-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+.sky-hud-pill[hidden] { display: none; }
+.sky-hud-pill[aria-pressed="true"] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border-color: var(--color-primary);
+}
+.sky-hud-bottom {
+  display: none;
+  position: absolute;
+  left: max(8px, env(safe-area-inset-left, 8px));
+  right: max(8px, env(safe-area-inset-right, 8px));
+  bottom: max(10px, env(safe-area-inset-bottom, 10px));
+  z-index: 4;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.sky-stage.is-in-fs .sky-hud-bottom {
+  display: flex;
+}
+.sky-hud-bottom .sky-hud-pill {
+  min-height: 36px;
+  font-size: 12px;
+  padding: 4px 10px;
 }
 body.sky-pseudo-fs-open {
   overflow: hidden;
@@ -1118,6 +1150,28 @@ body.sky-pseudo-fs-open {
 body.sky-pseudo-fs-open .tabs-nav-mobile {
   display: none;
 }
+
+.gps-toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  z-index: 10050;
+  max-width: min(92vw, 440px);
+  width: max-content;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-positive);
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-size: 13px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.gps-toast.is-err {
+  border-left-color: var(--color-destructive);
+}
+.gps-toast[hidden] { display: none; }
 
 .compass-ios-prompt {
   margin-top: var(--space-2);
@@ -1655,7 +1709,7 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
         <div class="panel-head">
           <div>
             <h2>Mapa Celeste, Constelaciones y Visor en Directo</h2>
-            <p class="panel-sub" id="skyMapSubtitle">Catálogo Hipparcos J2000 (mag ≤ 5,0) · 88 constelaciones IAU · Precesión, nutación y refracción</p>
+            <p class="panel-sub" id="skyMapSubtitle">Hipparcos J2000 (mag ≤ 5,0) · 88 constelaciones IAU · 5 planetas visibles (Mercurio–Saturno) · Trayectorias diarias</p>
           </div>
           <div class="panel-actions">
             <button type="button" class="btn btn-sm" id="btnSkyFullscreen" aria-label="Pantalla completa del visor celeste">Pantalla completa</button>
@@ -1689,6 +1743,8 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
           <button type="button" class="legend-btn" data-skylayer="labels" aria-pressed="true"><span class="legend-swatch dashed" style="color:var(--color-secondary)"></span>Nombres</button>
           <button type="button" class="legend-btn" data-skylayer="stars" aria-pressed="true"><span class="legend-swatch" style="color:var(--color-foreground)"></span>Estrellas (mag ≤ 5)</button>
           <button type="button" class="legend-btn" data-skylayer="bodies" aria-pressed="true"><span class="legend-swatch" style="color:var(--color-sun)"></span>Sol y Luna</button>
+          <button type="button" class="legend-btn" data-skylayer="trails" aria-pressed="true"><span class="legend-swatch" style="color:var(--color-sun)"></span>Trayectorias día</button>
+          <button type="button" class="legend-btn" data-skylayer="planets" aria-pressed="true"><span class="legend-swatch" style="color:var(--color-accent)"></span>Planetas</button>
           <button type="button" class="legend-btn" data-skylayer="ref" aria-pressed="true"><span class="legend-swatch dashed" style="color:var(--color-positive)"></span>Eclíptica y Ecuador</button>
           <button type="button" class="legend-btn" data-skylayer="grid" aria-pressed="true"><span class="legend-swatch" style="color:var(--color-muted-foreground)"></span>Retícula Alt–Az</button>
           <button type="button" class="legend-btn" data-skylayer="below" aria-pressed="false"><span class="legend-swatch dashed" style="color:var(--color-muted-foreground)"></span>Bajo horizonte</button>
@@ -1701,6 +1757,9 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
           </div>
           <div class="sky-ar-controls">
             <button type="button" class="btn btn-sm btn-primary" id="btnStartAr">Activar sensores y cámara</button>
+            <button type="button" class="btn btn-sm" id="btnArFullscreen">Pantalla completa</button>
+            <button type="button" class="btn btn-sm" id="btnReanchorNorth">Reanclar Norte</button>
+            <label class="check-label"><input type="checkbox" id="chkArAutoFs"> Abrir AR en pantalla completa</label>
             <label class="check-label"><input type="checkbox" id="chkArSensorsOnly"> Solo sensores (sin cámara)</label>
             <span class="sky-cal-group">
               <label for="rngArCamOpacity">Opacidad vídeo</label>
@@ -1733,7 +1792,17 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
               <canvas id="cv-skyMap" tabindex="0" aria-label="Mapa celeste interactivo con constelaciones, estrellas, Sol y Luna"></canvas>
               <div class="sky-hud-top">
                 <div class="sky-hud-pill num" id="skyHudReadout">LST — · Cúpula 360°</div>
-                <button type="button" class="btn btn-sm sky-hud-pill" id="btnSkyExitFs" hidden>Salir</button>
+                <div class="sky-hud-actions">
+                  <button type="button" class="btn btn-sm sky-hud-pill" id="btnSkyHudFs">Pantalla completa</button>
+                  <button type="button" class="btn btn-sm sky-hud-pill" id="btnSkyExitFs" hidden>Salir</button>
+                </div>
+              </div>
+              <div class="sky-hud-bottom" id="skyHudBottom" aria-label="Controles rápidos en pantalla completa">
+                <button type="button" class="btn btn-sm sky-hud-pill" data-hud-layer="trails" aria-pressed="true">Trayectorias</button>
+                <button type="button" class="btn btn-sm sky-hud-pill" data-hud-layer="planets" aria-pressed="true">Planetas</button>
+                <button type="button" class="btn btn-sm sky-hud-pill" data-hud-layer="cons" aria-pressed="true">Constel.</button>
+                <button type="button" class="btn btn-sm sky-hud-pill" id="btnHudReanchor">Reanclar N</button>
+                <button type="button" class="btn btn-sm sky-hud-pill" id="btnHudToggleAr">Activar AR</button>
               </div>
             </div>
 
@@ -5289,12 +5358,125 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
     const sharedEqRingEnu = new Float64Array(72 * 3);
     const sharedEclRingEnu = new Float64Array(72 * 3);
 
+    // Elementos orbitales keplerianos NASA JPL Standish (1992) Tabla 1 (1800–2050, eclíptica J2000)
+    const PLANET_DEFS = [
+      { id: 'mercury', name: 'Mercurio', symbol: '☿', colorNight: '#CBD5E1', colorAtlas: '#475569', a: 0.38709927, da: 0.00000037, e: 0.20563593, de: 0.00001906, I: 7.00497902, dI: -0.00594749, L: 252.25032350, dL: 149472.67411175, w: 77.45779628, dw: 0.16047689, O: 48.33076593, dO: -0.12534081 },
+      { id: 'venus',   name: 'Venus',    symbol: '♀', colorNight: '#FEF08A', colorAtlas: '#B45309', a: 0.72333566, da: 0.00000390, e: 0.00677672, de: -0.00004107, I: 3.39467605, dI: -0.00078890, L: 181.97909950, dL: 58517.81538729, w: 131.60246718, dw: 0.00268329, O: 76.67984255, dO: -0.27769418 },
+      { id: 'mars',    name: 'Marte',    symbol: '♂', colorNight: '#F87171', colorAtlas: '#BE123C', a: 1.52371034, da: 0.00001847, e: 0.09339410, de: 0.00007882, I: 1.84969142, dI: -0.00813131, L: -4.55343205, dL: 19140.30268499, w: -23.94362959, dw: 0.44441088, O: 49.55953891, dO: -0.29257343 },
+      { id: 'jupiter', name: 'Júpiter',  symbol: '♃', colorNight: '#FDE68A', colorAtlas: '#9A3412', a: 5.20288700, da: -0.00011607, e: 0.04838624, de: -0.00013253, I: 1.30439695, dI: -0.00183714, L: 34.39644051, dL: 3034.74612775, w: 14.72847983, dw: 0.21252668, O: 100.47390909, dO: 0.20469106 },
+      { id: 'saturn',  name: 'Saturno',  symbol: '♄', colorNight: '#FCD34D', colorAtlas: '#854D0E', a: 9.53667594, da: -0.00125060, e: 0.05386179, de: -0.00050991, I: 2.48599187, dI: 0.00193609, L: 49.95424423, dL: 1222.49362201, w: 92.59887831, dw: -0.41897216, O: 113.66242448, dO: -0.28867794 }
+    ];
+    const EARTH_EMB_DEF = { a: 1.00000261, da: 0.00000562, e: 0.01671123, de: -0.00004392, I: -0.00001531, dI: -0.01294668, L: 100.46457166, dL: 35999.37244981, w: 102.93768193, dw: 0.32327364, O: 0.0, dO: 0.0 };
+    const EPS_J2000_R = 23.43928 * D2R;
+    const CE_J2000 = Math.cos(EPS_J2000_R), SE_J2000 = Math.sin(EPS_J2000_R);
+    // Polo norte de Saturno (J2000 ecuatorial) para estimación del brillo de los anillos (Meeus cap. 41)
+    const SAT_POLE_RA = 40.589 * D2R, SAT_POLE_DEC = 83.537 * D2R;
+    const SAT_POLE_VEC = [
+      Math.cos(SAT_POLE_DEC) * Math.cos(SAT_POLE_RA),
+      Math.cos(SAT_POLE_DEC) * Math.sin(SAT_POLE_RA),
+      Math.sin(SAT_POLE_DEC)
+    ];
+
+    function helioEclJ2000(el, T) {
+      const a = el.a + el.da * T;
+      const e = el.e + el.de * T;
+      const I = (el.I + el.dI * T) * D2R;
+      const L = el.L + el.dL * T;
+      const wBar = el.w + el.dw * T;
+      const Odeg = el.O + el.dO * T;
+      const O = Odeg * D2R;
+      const omega = (wBar - Odeg) * D2R;
+      const M = (fmod(L - wBar + 180, 360) - 180) * D2R;
+      let E = M + e * Math.sin(M);
+      for (let it = 0; it < 8; it++) {
+        const dE = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+        E -= dE;
+        if (Math.abs(dE) < 1e-11) break;
+      }
+      const xp = a * (Math.cos(E) - e);
+      const yp = a * Math.sqrt(Math.max(0, 1 - e * e)) * Math.sin(E);
+      const cw = Math.cos(omega), sw = Math.sin(omega);
+      const cO = Math.cos(O), sO = Math.sin(O);
+      const cI = Math.cos(I), sI = Math.sin(I);
+      return [
+        (cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp,
+        (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp,
+        (sw * sI) * xp + (cw * sI) * yp
+      ];
+    }
+
+    function computePlanetsJ2000(T) {
+      const ePos = helioEclJ2000(EARTH_EMB_DEF, T);
+      const sunLen = Math.hypot(ePos[0], ePos[1], ePos[2]) || 1;
+      const sx = -ePos[0] / sunLen, sy = -ePos[1] / sunLen, sz = -ePos[2] / sunLen;
+      const out = [];
+      for (let i = 0; i < PLANET_DEFS.length; i++) {
+        const p = PLANET_DEFS[i];
+        const p0 = helioEclJ2000(p, T);
+        const d0 = Math.hypot(p0[0] - ePos[0], p0[1] - ePos[1], p0[2] - ePos[2]);
+        const tauDays = d0 * 0.0057755183;
+        const pp = helioEclJ2000(p, T - tauDays / 36525);
+        const rAU = Math.hypot(pp[0], pp[1], pp[2]) || 1;
+        const gx = pp[0] - ePos[0], gy = pp[1] - ePos[1], gz = pp[2] - ePos[2];
+        const distAU = Math.hypot(gx, gy, gz) || 1;
+        const ugx = gx / distAU, ugy = gy / distAU, ugz = gz / distAU;
+        const upx = pp[0] / rAU, upy = pp[1] / rAU, upz = pp[2] / rAU;
+        const elongDeg = Math.acos(clamp(ugx * sx + ugy * sy + ugz * sz, -1, 1)) / D2R;
+        const phaseDeg = Math.acos(clamp(upx * ugx + upy * ugy + upz * ugz, -1, 1)) / D2R;
+
+        const xeq = gx;
+        const yeq = gy * CE_J2000 - gz * SE_J2000;
+        const zeq = gy * SE_J2000 + gz * CE_J2000;
+        const eqLen = Math.hypot(xeq, yeq, zeq) || 1;
+        const vecJ2000 = [xeq / eqLen, yeq / eqLen, zeq / eqLen];
+        const raJ2000 = fmod(Math.atan2(vecJ2000[1], vecJ2000[0]) / D2R, 360);
+        const decJ2000 = Math.asin(clamp(vecJ2000[2], -1, 1)) / D2R;
+
+        const logTerm = 5 * Math.log10(rAU * distAU);
+        const ph = phaseDeg;
+        let mag = 0;
+        if (p.id === 'mercury') {
+          mag = -0.42 + logTerm + 0.0380 * ph - 0.000273 * ph * ph + 0.000002 * ph * ph * ph;
+        } else if (p.id === 'venus') {
+          mag = -4.40 + logTerm + 0.0009 * ph + 0.000239 * ph * ph - 0.00000065 * ph * ph * ph;
+        } else if (p.id === 'mars') {
+          mag = -1.52 + logTerm + 0.016 * ph;
+        } else if (p.id === 'jupiter') {
+          mag = -9.40 + logTerm + 0.005 * ph;
+        } else if (p.id === 'saturn') {
+          const sinB = Math.abs(
+            -vecJ2000[0] * SAT_POLE_VEC[0]
+            - vecJ2000[1] * SAT_POLE_VEC[1]
+            - vecJ2000[2] * SAT_POLE_VEC[2]
+          );
+          mag = -8.88 + logTerm + 0.044 * ph - 2.60 * sinB + 1.25 * sinB * sinB;
+        }
+
+        out.push({
+          id: p.id,
+          name: p.name,
+          symbol: p.symbol,
+          colorNight: p.colorNight,
+          colorAtlas: p.colorAtlas,
+          raJ2000,
+          decJ2000,
+          vecJ2000,
+          rAU,
+          distAU,
+          phaseDeg,
+          elongDeg,
+          mag
+        });
+      }
+      return out;
+    }
+
     let cachedPnKey = '';
     let cachedPnData = null;
 
     function getPnData(utcMs, dT) {
       const jd = utcMsToJd(utcMs);
-      const bucket = Math.round(jd * 24); // cache por hora (~0,00004° precisión en precesión/aberración)
+      const bucket = Math.round(jd * 24); // cache por hora (~0,00004° precisión en precesión/aberración/planetas)
       const key = `${bucket}:${dT.toFixed(2)}`;
       if (key === cachedPnKey && cachedPnData) return cachedPnData;
       const T = (jd + dT / 86400 - 2451545) / 36525;
@@ -5303,8 +5485,9 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
       const solLon = sol.lon + nut.dpsi - 20.4898 / 3600 / sol.r;
       const mPN = buildJ2000ToTrueEqMatrix(T, nut);
       const abEq = annualAberrationEq(solLon, nut.eps);
+      const planetsJ2000 = computePlanetsJ2000(T);
       cachedPnKey = key;
-      cachedPnData = { T, nut, solLon, mPN, abEq };
+      cachedPnData = { T, nut, solLon, mPN, abEq, planetsJ2000 };
       return cachedPnData;
     }
 
@@ -5397,6 +5580,31 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
         return [ca * Math.sin(zr), ca * Math.cos(zr), Math.sin(ar)];
       };
 
+      const planets = pn.planetsJ2000.map(p => {
+        const pv = p.vecJ2000;
+        const e0 = m00 * pv[0] + m01 * pv[1] + m02 * pv[2] + ab0;
+        const n0 = m10 * pv[0] + m11 * pv[1] + m12 * pv[2] + ab1;
+        const u0 = m20 * pv[0] + m21 * pv[1] + m22 * pv[2] + ab2;
+        const invL = 1 / (Math.hypot(e0, n0, u0) || 1);
+        const ref = applyRefractionEnu(e0 * invL, n0 * invL, u0 * invL);
+        return {
+          id: p.id,
+          name: p.name,
+          symbol: p.symbol,
+          colorNight: p.colorNight,
+          colorAtlas: p.colorAtlas,
+          raJ2000: p.raJ2000,
+          decJ2000: p.decJ2000,
+          distAU: p.distAU,
+          rAU: p.rAU,
+          elongDeg: p.elongDeg,
+          mag: p.mag,
+          enu: [ref.e, ref.n, ref.u],
+          alt: ref.altApp,
+          az: fmod(Math.atan2(ref.e, ref.n) / D2R, 360)
+        };
+      });
+
       return {
         utcMs,
         lstDeg,
@@ -5407,6 +5615,7 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
         starEnu, starAlt, starAz,
         conEnu, conAlt, conAz,
         eqRingEnu, eclRingEnu,
+        planets,
         sunEnu: enuFromAltAz(sunAlt, sunAz),
         moonEnu: enuFromAltAz(moonAlt, moonAz),
         sunAlt, sunAz, moonAlt, moonAz
@@ -5480,6 +5689,210 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
       return orthonormalizeBasis(basis);
     }
 
+    function basisToQuat(b) {
+      const r = b.right, u = b.up, f = b.forward;
+      // Columnas ortonormales dextrógiras [right, up, -forward] (det = +1)
+      const m00 = r[0], m01 = u[0], m02 = -f[0];
+      const m10 = r[1], m11 = u[1], m12 = -f[1];
+      const m20 = r[2], m21 = u[2], m22 = -f[2];
+      const tr = m00 + m11 + m22;
+      let w, x, y, z;
+      if (tr > 0) {
+        const S = Math.sqrt(tr + 1.0) * 2;
+        w = 0.25 * S;
+        x = (m21 - m12) / S;
+        y = (m02 - m20) / S;
+        z = (m10 - m01) / S;
+      } else if (m00 > m11 && m00 > m22) {
+        const S = Math.sqrt(1.0 + m00 - m11 - m22) * 2;
+        w = (m21 - m12) / S;
+        x = 0.25 * S;
+        y = (m01 + m10) / S;
+        z = (m02 + m20) / S;
+      } else if (m11 > m22) {
+        const S = Math.sqrt(1.0 + m11 - m00 - m22) * 2;
+        w = (m02 - m20) / S;
+        x = (m01 + m10) / S;
+        y = 0.25 * S;
+        z = (m12 + m21) / S;
+      } else {
+        const S = Math.sqrt(1.0 + m22 - m00 - m11) * 2;
+        w = (m10 - m01) / S;
+        x = (m02 + m20) / S;
+        y = (m12 + m21) / S;
+        z = 0.25 * S;
+      }
+      const len = Math.hypot(w, x, y, z) || 1;
+      return [w / len, x / len, y / len, z / len];
+    }
+
+    function quatToBasis(q) {
+      const w = q[0], x = q[1], y = q[2], z = q[3];
+      const xx = x * x, yy = y * y, zz = z * z;
+      const xy = x * y, xz = x * z, yz = y * z;
+      const wx = w * x, wy = w * y, wz = w * z;
+      return {
+        right:   [1 - 2 * (yy + zz), 2 * (xy + wz),     2 * (xz - wy)],
+        up:      [2 * (xy - wz),     1 - 2 * (xx + zz), 2 * (yz + wx)],
+        forward: [-(2 * (xz + wy)),  -(2 * (yz - wx)),  -(1 - 2 * (xx + yy))]
+      };
+    }
+
+    function slerpQuat(q1, q2, t) {
+      let ax = q1[0], ay = q1[1], az = q1[2], aw = q1[3];
+      let bx = q2[0], by = q2[1], bz = q2[2], bw = q2[3];
+      let dot = ax * bx + ay * by + az * bz + aw * bw;
+      if (dot < 0) {
+        dot = -dot;
+        bx = -bx; by = -by; bz = -bz; bw = -bw;
+      }
+      let s0, s1;
+      if (dot > 0.9995) {
+        s0 = 1 - t;
+        s1 = t;
+      } else {
+        const theta = Math.acos(clamp(dot, -1, 1));
+        const sinT = Math.sin(theta) || 1;
+        s0 = Math.sin((1 - t) * theta) / sinT;
+        s1 = Math.sin(t * theta) / sinT;
+      }
+      const rw = s0 * ax + s1 * bx;
+      const rx = s0 * ay + s1 * by;
+      const ry = s0 * az + s1 * bz;
+      const rz = s0 * aw + s1 * bw;
+      const len = Math.hypot(rw, rx, ry, rz) || 1;
+      return [rw / len, rx / len, ry / len, rz / len];
+    }
+
+    function createArFusionState() {
+      return { yawOffsetDeg: 0, anchored: false, frozen: false };
+    }
+
+    function fuseDeviceOrientation(fusionState, alpha, beta, gamma, screenAngle = 0, webkitCompassHeading = null, webkitCompassAccuracy = null, isAbsolute = false, calAzDeg = 0, calAltDeg = 0) {
+      const Rw = matMul3(rotZ(alpha || 0), matMul3(rotX(beta || 0), rotY(gamma || 0)));
+      const R = matMul3(Rw, rotZ(-(screenAngle || 0)));
+      const rawBasis = {
+        right: [R[0], R[3], R[6]],
+        up: [R[1], R[4], R[7]],
+        forward: [-R[2], -R[5], -R[8]]
+      };
+      const hLen = Math.hypot(rawBasis.forward[0], rawBasis.forward[1]);
+
+      if (isAbsolute) {
+        fusionState.yawOffsetDeg = 0;
+        fusionState.anchored = true;
+        fusionState.frozen = false;
+      } else if (typeof webkitCompassHeading === 'number' && isFinite(webkitCompassHeading)) {
+        const accOk = typeof webkitCompassAccuracy !== 'number'
+          || !isFinite(webkitCompassAccuracy)
+          || (webkitCompassAccuracy >= 0 && webkitCompassAccuracy <= 40);
+        const rawAz = fmod(Math.atan2(rawBasis.forward[0], rawBasis.forward[1]) / D2R, 360);
+        const measuredOffset = angularDiffDeg(webkitCompassHeading, rawAz);
+        if (!fusionState.anchored) {
+          if (hLen > 0.35 && accOk) {
+            fusionState.yawOffsetDeg = measuredOffset;
+            fusionState.anchored = true;
+            fusionState.frozen = false;
+          } else {
+            fusionState.frozen = true;
+          }
+        } else if (hLen > 0.62 && accOk) {
+          const w = clamp((hLen - 0.62) / 0.30, 0, 1);
+          const err = angularDiffDeg(measuredOffset, fusionState.yawOffsetDeg);
+          if (Math.abs(err) < 45) {
+            fusionState.yawOffsetDeg = angularDiffDeg(fusionState.yawOffsetDeg + err * (0.03 * w), 0);
+          }
+          fusionState.frozen = false;
+        } else {
+          // Cerca del cénit/nadir (>~52°): congela el offset de brújula; manda el giroscopio 3D
+          fusionState.frozen = true;
+        }
+      }
+
+      let basis = rawBasis;
+      const totalAz = (fusionState.yawOffsetDeg || 0) + (calAzDeg || 0);
+      if (totalAz) basis = rotateBasisAroundZ(basis, -totalAz);
+      if (calAltDeg) basis = rotateBasisAroundRight(basis, calAltDeg);
+      basis = orthonormalizeBasis(basis);
+      return {
+        basis,
+        quat: basisToQuat(basis),
+        anchored: fusionState.anchored,
+        frozen: fusionState.frozen,
+        yawOffsetDeg: fusionState.yawOffsetDeg
+      };
+    }
+
+    const dailyTrailsCache = new Map();
+    function buildDailyTrails(eph, dayIdx, dayObj, snap) {
+      const key = `${eph.key}|${dayIdx}`;
+      if (dailyTrailsCache.has(key)) return dailyTrailsCache.get(key);
+      const ser = getDaySeries(eph, dayIdx);
+      const step = 10;
+      const idxs = [];
+      for (let m = 0; m < ser.nMin; m += step) idxs.push(m);
+      if (idxs[idxs.length - 1] !== ser.nMin) idxs.push(ser.nMin);
+      const nPts = idxs.length;
+      const sunPts = new Float64Array(nPts * 3);
+      const moonPts = new Float64Array(nPts * 3);
+      const enuFromAltAz = (alt, az) => {
+        const ar = alt * D2R, zr = az * D2R, ca = Math.cos(ar);
+        return [ca * Math.sin(zr), ca * Math.cos(zr), Math.sin(ar)];
+      };
+      for (let i = 0; i < nPts; i++) {
+        const m = idxs[i];
+        const b = i * 3;
+        const se = enuFromAltAz(ser.sAlt[m + 1], ser.sAz[m + 1]);
+        const me = enuFromAltAz(ser.lAlt[m + 1], ser.lAz[m + 1]);
+        sunPts[b] = se[0]; sunPts[b + 1] = se[1]; sunPts[b + 2] = se[2];
+        moonPts[b] = me[0]; moonPts[b + 1] = me[1]; moonPts[b + 2] = me[2];
+      }
+
+      const sunTicks = [];
+      const moonTicks = [];
+      for (let m = 0; m < ser.nMin; m++) {
+        const tMs = dayObj.startUtcMs + m * 60000;
+        const parts = utcMsToLocalParts(tMs, eph.tz);
+        if (parts.minute !== 0) continue;
+        const lbl = `${String(parts.hour).padStart(2, '0')}h`;
+        if (parts.hour % 2 === 0) {
+          sunTicks.push({ label: lbl, enu: enuFromAltAz(ser.sAlt[m + 1], ser.sAz[m + 1]), alt: ser.sAlt[m + 1] });
+        }
+        if (parts.hour % 3 === 0) {
+          moonTicks.push({ label: lbl, enu: enuFromAltAz(ser.lAlt[m + 1], ser.lAz[m + 1]), alt: ser.lAlt[m + 1] });
+        }
+      }
+
+      const sunEvents = [];
+      if (dayObj.riseUtcMs !== null) {
+        sunEvents.push({ label: `Orto ${fmtUtcHM(dayObj.riseUtcMs, eph.tz)}`, enu: enuFromAltAz(0, dayObj.riseAz), alt: 0 });
+      }
+      if (dayObj.noonUtcMs !== null && isFinite(dayObj.hMed)) {
+        sunEvents.push({ label: `Med. ${fmtUtcHM(dayObj.noonUtcMs, eph.tz)}`, enu: enuFromAltAz(dayObj.hMed, dayObj.azMed), alt: dayObj.hMed });
+      }
+      if (dayObj.setUtcMs !== null) {
+        sunEvents.push({ label: `Ocaso ${fmtUtcHM(dayObj.setUtcMs, eph.tz)}`, enu: enuFromAltAz(0, dayObj.setAz), alt: 0 });
+      }
+
+      const moonEvents = [];
+      if (snap && snap.moonRiseToday) {
+        moonEvents.push({ label: `Salida L. ${fmtUtcHM(snap.moonRiseToday.utcMs, eph.tz)}`, enu: enuFromAltAz(0, snap.moonRiseToday.az), alt: 0 });
+      }
+      if (snap && snap.moonTransitToday) {
+        moonEvents.push({ label: `Culm. L. ${fmtUtcHM(snap.moonTransitToday.utcMs, eph.tz)}`, enu: enuFromAltAz(snap.moonTransitToday.alt, snap.moonTransitToday.az), alt: snap.moonTransitToday.alt });
+      }
+      if (snap && snap.moonSetToday) {
+        moonEvents.push({ label: `Puesta L. ${fmtUtcHM(snap.moonSetToday.utcMs, eph.tz)}`, enu: enuFromAltAz(0, snap.moonSetToday.az), alt: 0 });
+      }
+
+      const out = { nPts, sunPts, moonPts, sunTicks, moonTicks, sunEvents, moonEvents };
+      if (dailyTrailsCache.size > 12) {
+        dailyTrailsCache.delete(dailyTrailsCache.keys().next().value);
+      }
+      dailyTrailsCache.set(key, out);
+      return out;
+    }
+
     function basisToAzAlt(basis) {
       const f = basis.forward;
       return {
@@ -5489,12 +5902,20 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
     }
 
     return {
+      PLANET_DEFS,
       buildJ2000ToTrueEqMatrix,
       buildTrueEqToEnuMatrix,
       j2000ToApparentEq,
+      computePlanetsJ2000,
       computeSkyFrame,
+      buildDailyTrails,
       azAltToBasisENU,
       orthonormalizeBasis,
+      basisToQuat,
+      quatToBasis,
+      slerpQuat,
+      createArFusionState,
+      fuseDeviceOrientation,
       deviceOrientationToBasisENU,
       basisToAzAlt
     };
@@ -5547,6 +5968,8 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
   let skyArStream = null;
   let skyArOrientationHandler = null;
   let skyArSmoothedBasis = null;
+  let skyArSmoothedQuat = null;
+  let skyArFusion = null;
   let skyArHasAbsolute = false;
   let skyArReceivedEvent = false;
   let skyArSensorTimeout = null;
@@ -5799,6 +6222,92 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
           }
           if (state.skySelected && state.skySelected.kind === 'star' && state.skySelected.idx === i) {
             drawSkyReticle(ctx, px, py, Math.max(8, rad + 5), sc.reticle);
+          }
+        }
+      }
+
+      // Trayectorias diarias Sol y Luna en Cúpula 360°
+      if (layers.trails) {
+        const trails = SkyEngine.buildDailyTrails(eph, snap.day.dayIdx || appState.dayIdx, snap.day, snap);
+        const drawDomeTrail = (pts, color, lw) => {
+          for (let pass = 0; pass < 2; pass++) {
+            const wantAbove = pass === 0;
+            if (!wantAbove && !layers.below) continue;
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = wantAbove ? lw : Math.max(1, lw - 0.5);
+            ctx.globalAlpha = wantAbove ? 0.82 : 0.35;
+            if (!wantAbove) ctx.setLineDash([4, 5]);
+            ctx.beginPath();
+            let prev = null;
+            for (let i = 0; i < trails.nPts; i++) {
+              const b = i * 3;
+              const isAbove = pts[b + 2] >= -0.01;
+              if (isAbove !== wantAbove) { prev = null; continue; }
+              const p = projectDomeEnu(pts[b], pts[b + 1], pts[b + 2]);
+              if (!p || p[2] < (layers.below ? -40 : -2)) { prev = null; continue; }
+              if (!prev || Math.hypot(p[0] - prev[0], p[1] - prev[1]) > R * 0.7) ctx.moveTo(p[0], p[1]);
+              else ctx.lineTo(p[0], p[1]);
+              prev = p;
+            }
+            ctx.stroke();
+            ctx.restore();
+          }
+        };
+        const drawDomeTrailTicks = (ticks, events, color) => {
+          for (const tk of ticks) {
+            if (!layers.below && tk.alt < -0.5) continue;
+            const p = projectDomeEnu(tk.enu[0], tk.enu[1], tk.enu[2]);
+            if (!p || p[2] < (layers.below ? -40 : -2)) continue;
+            ctx.save();
+            ctx.fillStyle = color;
+            ctx.globalAlpha = tk.alt >= 0 ? 0.9 : 0.45;
+            ctx.beginPath(); ctx.arc(p[0], p[1], 2.3, 0, PI * 2); ctx.fill();
+            ctx.restore();
+            tryPlaceLabel(tk.label, p[0] + 5, p[1] - 4, 'left', `500 10px ${pal.fontMono}`, color, false);
+          }
+          for (const ev of events) {
+            const p = projectDomeEnu(ev.enu[0], ev.enu[1], ev.enu[2]);
+            if (!p) continue;
+            ctx.save();
+            ctx.fillStyle = color;
+            ctx.translate(p[0], p[1]);
+            ctx.rotate(PI / 4);
+            ctx.fillRect(-3, -3, 6, 6);
+            ctx.restore();
+            tryPlaceLabel(ev.label, p[0] + 6, p[1] + 5, 'left', `600 10px ${pal.fontMono}`, color, false);
+          }
+        };
+        drawDomeTrail(trails.moonPts, sc.moon, 1.7);
+        drawDomeTrail(trails.sunPts, sc.sun, 2.0);
+        drawDomeTrailTicks(trails.moonTicks, trails.moonEvents, sc.moon);
+        drawDomeTrailTicks(trails.sunTicks, trails.sunEvents, sc.sun);
+      }
+
+      // Planetas (Mercurio–Saturno) en Cúpula 360°
+      if (layers.planets && frame.planets) {
+        for (const pl of frame.planets) {
+          const p = projectDomeEnu(pl.enu[0], pl.enu[1], pl.enu[2]);
+          if (!p || p[2] < (layers.below ? -40 : -1)) continue;
+          const pCol = sc.isNight ? pl.colorNight : pl.colorAtlas;
+          const pr = clamp(5.8 - 0.35 * pl.mag, 4.0, 7.0);
+          ctx.save();
+          if (pl.id === 'saturn') {
+            ctx.strokeStyle = pCol;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.ellipse(p[0], p[1], pr * 1.9, pr * 0.65, -0.35, 0, PI * 2);
+            ctx.stroke();
+          }
+          ctx.fillStyle = pCol;
+          ctx.strokeStyle = sc.isNight ? '#0F172A' : '#FFFFFF';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.arc(p[0], p[1], pr, 0, PI * 2); ctx.fill(); ctx.stroke();
+          ctx.restore();
+          tryPlaceLabel(pl.name, p[0] + pr + 4, p[1], 'left', `600 11px ${pal.fontSans}`, pCol, true);
+          skyHitItems.push({ kind: 'planet', id: pl.id, x: p[0], y: p[1], hitR: 18 });
+          if (state.skySelected && state.skySelected.kind === 'planet' && state.skySelected.id === pl.id) {
+            drawSkyReticle(ctx, p[0], p[1], pr + 6, sc.reticle);
           }
         }
       }
@@ -6072,6 +6581,92 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
       }
     }
 
+    // Trayectorias diarias Sol y Luna en Horizonte / Cámara AR
+    if (layers.trails) {
+      const trails = SkyEngine.buildDailyTrails(eph, snap.day.dayIdx || appState.dayIdx, snap.day, snap);
+      const drawPerspTrail = (pts, color, lw) => {
+        for (let pass = 0; pass < 2; pass++) {
+          const wantAbove = pass === 0;
+          if (!wantAbove && !layers.below) continue;
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = wantAbove ? lw : Math.max(1, lw - 0.5);
+          ctx.globalAlpha = wantAbove ? (showVideoBg ? 0.92 : 0.85) : 0.38;
+          if (!wantAbove) ctx.setLineDash([4, 5]);
+          ctx.beginPath();
+          for (let i = 0; i < trails.nPts - 1; i++) {
+            const a = i * 3, b = (i + 1) * 3;
+            const aboveA = pts[a + 2] >= -0.01;
+            const aboveB = pts[b + 2] >= -0.01;
+            if (wantAbove ? (!aboveA && !aboveB) : (aboveA && aboveB)) continue;
+            drawClippedSegment(pts[a], pts[a + 1], pts[a + 2], pts[b], pts[b + 1], pts[b + 2]);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+      };
+      const drawPerspTrailTicks = (ticks, events, color) => {
+        for (const tk of ticks) {
+          if (!layers.below && tk.alt < -0.5) continue;
+          const p = projVec(tk.enu[0], tk.enu[1], tk.enu[2]);
+          if (!p || p[0] < 10 || p[0] > w - 10 || p[1] < 10 || p[1] > h - 10) continue;
+          ctx.save();
+          ctx.fillStyle = color;
+          ctx.globalAlpha = tk.alt >= 0 ? 0.95 : 0.45;
+          ctx.beginPath(); ctx.arc(p[0], p[1], 2.5, 0, PI * 2); ctx.fill();
+          ctx.restore();
+          tryPlaceLabel(tk.label, p[0] + 6, p[1] - 5, 'left', `600 10px ${pal.fontMono}`, color, false);
+        }
+        for (const ev of events) {
+          const p = projVec(ev.enu[0], ev.enu[1], ev.enu[2]);
+          if (!p || p[0] < 12 || p[0] > w - 12 || p[1] < 12 || p[1] > h - 12) continue;
+          ctx.save();
+          ctx.fillStyle = color;
+          ctx.strokeStyle = showVideoBg ? '#0F172A' : pal.card;
+          ctx.lineWidth = 1;
+          ctx.translate(p[0], p[1]);
+          ctx.rotate(PI / 4);
+          ctx.fillRect(-3.5, -3.5, 7, 7);
+          ctx.strokeRect(-3.5, -3.5, 7, 7);
+          ctx.restore();
+          tryPlaceLabel(ev.label, p[0] + 7, p[1] + 6, 'left', `600 11px ${pal.fontMono}`, color, true);
+        }
+      };
+      drawPerspTrail(trails.moonPts, sc.moon, 1.8);
+      drawPerspTrail(trails.sunPts, sc.sun, 2.0);
+      drawPerspTrailTicks(trails.moonTicks, trails.moonEvents, sc.moon);
+      drawPerspTrailTicks(trails.sunTicks, trails.sunEvents, sc.sun);
+    }
+
+    // Planetas (Mercurio–Saturno) en Horizonte / Cámara AR
+    if (layers.planets && frame.planets) {
+      for (const pl of frame.planets) {
+        if (!layers.below && pl.enu[2] < -0.02) continue;
+        const p = projVec(pl.enu[0], pl.enu[1], pl.enu[2]);
+        if (!p || p[0] < -20 || p[0] > w + 20 || p[1] < -20 || p[1] > h + 20) continue;
+        const pCol = (sc.isNight || showVideoBg) ? pl.colorNight : pl.colorAtlas;
+        const pr = clamp(6.0 - 0.35 * pl.mag, 4.0, 7.2);
+        ctx.save();
+        if (pl.id === 'saturn') {
+          ctx.strokeStyle = pCol;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.ellipse(p[0], p[1], pr * 1.95, pr * 0.68, -0.35, 0, PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = pCol;
+        ctx.strokeStyle = (sc.isNight || showVideoBg) ? '#0F172A' : '#FFFFFF';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(p[0], p[1], pr, 0, PI * 2); ctx.fill(); ctx.stroke();
+        ctx.restore();
+        tryPlaceLabel(pl.name, p[0] + pr + 5, p[1], 'left', `700 12px ${pal.fontSans}`, pCol, true);
+        skyHitItems.push({ kind: 'planet', id: pl.id, x: p[0], y: p[1], hitR: 18 });
+        if (state.skySelected && state.skySelected.kind === 'planet' && state.skySelected.id === pl.id) {
+          drawSkyReticle(ctx, p[0], p[1], pr + 6, sc.reticle);
+        }
+      }
+    }
+
     // Sol y Luna
     if (layers.bodies) {
       const sv = frame.sunEnu, mv = frame.moonEnu;
@@ -6158,7 +6753,12 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
     const hud = document.getElementById('skyHudReadout');
     if (hud) {
       const mLbl = mode === 'ar' ? 'AR' : '1.ª pers.';
-      hud.textContent = `${mLbl} · Az ${fmtDegDec(aim.az, 1)} ${cardinalDir(aim.az)} · h ${fmtDegDec(aim.alt, 1)} · FOV ${Math.round(state.skyFov)}°`;
+      let arTag = '';
+      if (mode === 'ar' && skyArFusion && skyArReceivedEvent) {
+        if (!skyArFusion.anchored) arTag = ' · Apunta al horizonte';
+        else if (skyArFusion.frozen) arTag = ' · Cénit 3D';
+      }
+      hud.textContent = `${mLbl} · Az ${fmtDegDec(aim.az, 1)} ${cardinalDir(aim.az)} · h ${fmtDegDec(aim.alt, 1)} · FOV ${Math.round(state.skyFov)}°${arTag}`;
     }
     return { frame, basis };
   }
@@ -6224,7 +6824,7 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
     favorites: [],
     skyMode: 'dome',
     skyPalette: 'atlas',
-    skyLayers: { cons: true, labels: true, stars: true, bodies: true, ref: true, grid: true, below: false },
+    skyLayers: { cons: true, labels: true, stars: true, bodies: true, trails: true, planets: true, ref: true, grid: true, below: false },
     skyViewAz: 180,
     skyViewAlt: 22,
     skyFov: 60,
@@ -6232,6 +6832,7 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
     skyDomeZoom: 1.0,
     skySelected: null,
     skyArActive: false,
+    skyArAutoFs: typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 768px)').matches : false,
     skyArSensorsOnly: false,
     skyArCamOpacity: 0.72,
     skyCalAz: 0,
@@ -6272,16 +6873,64 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
   let currentEph = null;
   let skyGeom = null;
   let skyPseudoFs = false;
+  function syncSkyFsUi() {
+    const stage = document.getElementById('skyStage');
+    const inFs = skyPseudoFs || (stage && document.fullscreenElement === stage);
+    if (stage) {
+      stage.classList.toggle('is-pseudo-fs', skyPseudoFs);
+      stage.classList.toggle('is-in-fs', !!inFs);
+    }
+    document.body.classList.toggle('sky-pseudo-fs-open', skyPseudoFs);
+    const btnExitFs = document.getElementById('btnSkyExitFs');
+    const btnHudFs = document.getElementById('btnSkyHudFs');
+    if (btnExitFs) btnExitFs.hidden = !inFs;
+    if (btnHudFs) btnHudFs.hidden = !!inFs;
+    syncSkyLayerButtons();
+    syncSkyArButtons();
+  }
+  function syncSkyLayerButtons() {
+    document.querySelectorAll('#skyLayersBar button[data-skylayer]').forEach(b => {
+      b.setAttribute('aria-pressed', appState.skyLayers[b.dataset.skylayer] ? 'true' : 'false');
+    });
+    document.querySelectorAll('#skyStage [data-hud-layer]').forEach(b => {
+      b.setAttribute('aria-pressed', appState.skyLayers[b.dataset.hudLayer] ? 'true' : 'false');
+    });
+  }
+  function syncSkyArButtons() {
+    const lbl = appState.skyArActive ? 'Detener AR' : 'Activar sensores y cámara';
+    const btn = document.getElementById('btnStartAr');
+    if (btn) btn.textContent = lbl;
+    const btnHud = document.getElementById('btnHudToggleAr');
+    if (btnHud) btnHud.textContent = appState.skyArActive ? 'Detener AR' : 'Activar AR';
+  }
   function setSkyPseudoFs(on) {
     skyPseudoFs = !!on;
-    const stage = document.getElementById('skyStage');
-    const btnExitFs = document.getElementById('btnSkyExitFs');
-    if (stage) stage.classList.toggle('is-pseudo-fs', skyPseudoFs);
-    document.body.classList.toggle('sky-pseudo-fs-open', skyPseudoFs);
-    if (btnExitFs) btnExitFs.hidden = !skyPseudoFs && document.fullscreenElement !== stage;
+    syncSkyFsUi();
     if (currentEph && appState.activeTab === 'cielo') {
       requestAnimationFrame(() => renderCieloTab(getSnapshot(currentEph, appState.dayIdx, appState.timeSec), skyArSmoothedBasis));
     }
+  }
+  function enterSkyFullscreen() {
+    const stage = document.getElementById('skyStage');
+    if (!stage || skyPseudoFs || document.fullscreenElement === stage) return;
+    if (typeof stage.requestFullscreen === 'function') {
+      stage.requestFullscreen().catch(() => setSkyPseudoFs(true));
+    } else {
+      setSkyPseudoFs(true);
+    }
+  }
+  function exitSkyFullscreen() {
+    const stage = document.getElementById('skyStage');
+    if (skyPseudoFs) {
+      setSkyPseudoFs(false);
+    } else if (stage && document.fullscreenElement === stage) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }
+  function toggleSkyFullscreen() {
+    const stage = document.getElementById('skyStage');
+    if (skyPseudoFs || (stage && document.fullscreenElement === stage)) exitSkyFullscreen();
+    else enterSkyFullscreen();
   }
   let lastRenderedMinute = -1;
   let lastRenderedDayIdx = -1;
@@ -6871,6 +7520,10 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
     opts.push('<option value="Sol">');
     skySearchIndex.push({ label: 'Luna', ref: { kind: 'moon' } });
     opts.push('<option value="Luna">');
+    for (const p of SkyEngine.PLANET_DEFS) {
+      skySearchIndex.push({ label: `${p.name} (Planeta)`, name: p.name.toLowerCase(), id: p.id, ref: { kind: 'planet', id: p.id } });
+      opts.push(`<option value="${p.name} (Planeta)">`);
+    }
 
     for (const c of SkyCatalog.cons) {
       const lbl = `${c.es} (${c.la} · ${c.id})`;
@@ -6897,6 +7550,10 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
     let az = null, alt = null;
     if (ref.kind === 'sun') { az = f.sunAz; alt = f.sunAlt; }
     else if (ref.kind === 'moon') { az = f.moonAz; alt = f.moonAlt; }
+    else if (ref.kind === 'planet') {
+      const pl = f.planets && f.planets.find(x => x.id === ref.id);
+      if (pl) { az = pl.az; alt = pl.alt; }
+    }
     else if (ref.kind === 'star') { az = f.starAz[ref.idx]; alt = f.starAlt[ref.idx]; }
     else if (ref.kind === 'con') {
       const c = SkyCatalog.consById.get(ref.id);
@@ -6935,7 +7592,7 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
     const host = document.getElementById('skySelBody');
     if (!sel) {
       btnClr.hidden = true;
-      host.innerHTML = '<p class="panel-sub">Haz clic o toca una estrella, constelación, Sol o Luna en el mapa para ver su posición exacta.</p>';
+      host.innerHTML = '<p class="panel-sub">Haz clic o toca una estrella, planeta, constelación, Sol o Luna en el mapa para ver su posición exacta.</p>';
       return;
     }
     btnClr.hidden = false;
@@ -6962,6 +7619,22 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
         ['Distancia', `${Math.round(snap.moonNowAge.distKm).toLocaleString('es-ES')} km`],
         ['Estado', f.moonAlt >= LUNAR_HORIZON ? 'Sobre horizonte' : 'Bajo horizonte']
       ];
+    } else if (sel.kind === 'planet') {
+      const pl = f.planets && f.planets.find(x => x.id === sel.id);
+      if (pl) {
+        title = `${pl.symbol} ${pl.name}`;
+        sub = 'Planeta del Sistema Solar (JPL Standish)';
+        rows = [
+          ['Magnitud (V)', fmtNum(pl.mag, 2)],
+          ['Altura (h)', fmtDegMin(pl.alt)],
+          ['Azimut (Az)', `${fmtDegMin(pl.az)} ${cardinalDir(pl.az)}`],
+          ['Distancia', `${fmtNum(pl.distAU, 3)} UA`],
+          ['Elongación solar', `${fmtNum(pl.elongDeg, 1)}°`],
+          ['RA (J2000)', fmtRaHMS(pl.raJ2000)],
+          ['δ (J2000)', fmtDegMin(pl.decJ2000)],
+          ['Estado', pl.alt >= 0 ? 'Sobre horizonte' : 'Bajo horizonte']
+        ];
+      }
     } else if (sel.kind === 'star') {
       const idx = sel.idx;
       const meta = SkyCatalog.meta[idx] || { name: '', desig: '', con: '' };
@@ -7037,10 +7710,33 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
         <td class="num r">${fmtDegMin(v.alt)}</td>
         <td class="num r">${fmtDegMin(v.az)} ${cardinalDir(v.az)}</td>
       </tr>`).join('');
-    host.innerHTML = `<table class="sci-table">
-      <thead><tr><th>Estrella</th><th>Constelación</th><th class="r">Mag (V)</th><th class="r">Altura (h)</th><th class="r">Azimut</th></tr></thead>
-      <tbody>${rows || '<tr><td colspan="5">Ninguna estrella mag ≤ 2,5 sobre el horizonte.</td></tr>'}</tbody>
-    </table>`;
+    const planetRows = (f.planets || []).map(pl => `
+      <tr class="row-clickable" tabindex="0" data-vis-planet="${pl.id}">
+        <td><strong>${pl.symbol} ${pl.name}</strong></td>
+        <td class="num r">${fmtNum(pl.mag, 2)}</td>
+        <td class="num r">${fmtDegMin(pl.alt)}</td>
+        <td class="num r">${fmtDegMin(pl.az)} ${cardinalDir(pl.az)}</td>
+        <td class="num r">${fmtNum(pl.elongDeg, 0)}°</td>
+        <td>${pl.alt >= 0 ? 'Visible' : 'Bajo horiz.'}</td>
+      </tr>`).join('');
+    host.innerHTML = `
+      <h3 style="margin-bottom:6px">Planetas ahora</h3>
+      <table class="sci-table" style="margin-bottom:14px">
+        <thead><tr><th>Planeta</th><th class="r">Mag</th><th class="r">Altura (h)</th><th class="r">Azimut</th><th class="r">Elong.</th><th>Estado</th></tr></thead>
+        <tbody>${planetRows}</tbody>
+      </table>
+      <h3 style="margin-bottom:6px">Estrellas brillantes sobre el horizonte (mag ≤ 2,5)</h3>
+      <table class="sci-table">
+        <thead><tr><th>Estrella</th><th>Constelación</th><th class="r">Mag (V)</th><th class="r">Altura (h)</th><th class="r">Azimut</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="5">Ninguna estrella mag ≤ 2,5 sobre el horizonte.</td></tr>'}</tbody>
+      </table>`;
+    host.querySelectorAll('[data-vis-planet]').forEach(tr => {
+      const pick = () => {
+        focusSkyObject({ kind: 'planet', id: tr.getAttribute('data-vis-planet') }, getSnapshot(currentEph, appState.dayIdx, appState.timeSec));
+      };
+      tr.addEventListener('click', pick);
+      tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    });
     host.querySelectorAll('[data-vis-star]').forEach(tr => {
       const pick = () => {
         const idx = parseInt(tr.getAttribute('data-vis-star'), 10);
@@ -7079,8 +7775,9 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
       vid.classList.remove('active');
     }
     skyArSmoothedBasis = null;
-    const btn = document.getElementById('btnStartAr');
-    if (btn) btn.textContent = 'Activar sensores y cámara';
+    skyArSmoothedQuat = null;
+    skyArFusion = null;
+    syncSkyArButtons();
     const st = document.getElementById('skyArStatus');
     if (st) st.textContent = 'AR detenido.';
   }
@@ -7145,14 +7842,20 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
     appState.skyArActive = true;
     skyArHasAbsolute = false;
     skyArReceivedEvent = false;
-    if (btn) btn.textContent = 'Detener AR';
+    skyArFusion = SkyEngine.createArFusionState();
+    skyArSmoothedQuat = null;
+    syncSkyArButtons();
     if (st) {
       st.textContent = camOk
         ? 'Cámara activa; esperando lecturas de giroscopio...'
         : `${camNote}${appState.skyArSensorsOnly ? 'Modo solo sensores: ' : ''}esperando lecturas de giroscopio...`;
     }
+    if (appState.skyArAutoFs) {
+      enterSkyFullscreen();
+    }
 
     let latestRawBasis = SkyEngine.azAltToBasisENU(appState.skyViewAz, appState.skyViewAlt);
+    let latestRawQuat = SkyEngine.basisToQuat(latestRawBasis);
     let lastInspectorAt = 0;
 
     if (skyArSensorTimeout) clearTimeout(skyArSensorTimeout);
@@ -7175,20 +7878,25 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
         if (skyArSensorTimeout) { clearTimeout(skyArSensorTimeout); skyArSensorTimeout = null; }
         if (st) {
           st.textContent = camOk
-            ? 'Cámara trasera + sensores activos. Apunta al cielo; usa ΔAz / ΔAlt para calibrar la brújula.'
-            : `${camNote}Sensores activos (${ev.absolute ? 'absoluto' : (typeof ev.webkitCompassHeading === 'number' ? 'brújula iOS' : 'relativo')}).`;
+            ? 'Cámara trasera + sensores 3D activos (fusión cénit segura). Apunta al horizonte para anclar el Norte.'
+            : `${camNote}Sensores 3D activos (${ev.absolute ? 'absoluto' : (typeof ev.webkitCompassHeading === 'number' ? 'giroscopio + brújula iOS' : 'relativo')}).`;
         }
       }
       const scrAngle = (screen.orientation && typeof screen.orientation.angle === 'number')
         ? screen.orientation.angle
         : (typeof window.orientation === 'number' ? window.orientation : 0);
-      latestRawBasis = SkyEngine.deviceOrientationToBasisENU(
+      if (!skyArFusion) skyArFusion = SkyEngine.createArFusionState();
+      const fused = SkyEngine.fuseDeviceOrientation(
+        skyArFusion,
         ev.alpha, ev.beta, ev.gamma, scrAngle,
         typeof ev.webkitCompassHeading === 'number' ? ev.webkitCompassHeading : null,
+        typeof ev.webkitCompassAccuracy === 'number' ? ev.webkitCompassAccuracy : null,
         Boolean(ev.absolute),
         appState.skyCalAz,
         appState.skyCalAlt
       );
+      latestRawBasis = fused.basis;
+      latestRawQuat = fused.quat;
     };
 
     window.addEventListener('deviceorientationabsolute', skyArOrientationHandler);
@@ -7198,28 +7906,15 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
       if (!appState.skyArActive || appState.activeTab !== 'cielo') return;
       if (!skyArReceivedEvent) {
         latestRawBasis = SkyEngine.azAltToBasisENU(appState.skyViewAz, appState.skyViewAlt);
+        latestRawQuat = SkyEngine.basisToQuat(latestRawBasis);
       }
-      if (!skyArSmoothedBasis) {
+      if (!skyArSmoothedQuat) {
+        skyArSmoothedQuat = latestRawQuat;
         skyArSmoothedBasis = latestRawBasis;
       } else {
-        const k = skyArReceivedEvent ? 0.24 : 1.0;
-        skyArSmoothedBasis = SkyEngine.orthonormalizeBasis({
-          forward: [
-            skyArSmoothedBasis.forward[0] + (latestRawBasis.forward[0] - skyArSmoothedBasis.forward[0]) * k,
-            skyArSmoothedBasis.forward[1] + (latestRawBasis.forward[1] - skyArSmoothedBasis.forward[1]) * k,
-            skyArSmoothedBasis.forward[2] + (latestRawBasis.forward[2] - skyArSmoothedBasis.forward[2]) * k
-          ],
-          right: [
-            skyArSmoothedBasis.right[0] + (latestRawBasis.right[0] - skyArSmoothedBasis.right[0]) * k,
-            skyArSmoothedBasis.right[1] + (latestRawBasis.right[1] - skyArSmoothedBasis.right[1]) * k,
-            skyArSmoothedBasis.right[2] + (latestRawBasis.right[2] - skyArSmoothedBasis.right[2]) * k
-          ],
-          up: [
-            skyArSmoothedBasis.up[0] + (latestRawBasis.up[0] - skyArSmoothedBasis.up[0]) * k,
-            skyArSmoothedBasis.up[1] + (latestRawBasis.up[1] - skyArSmoothedBasis.up[1]) * k,
-            skyArSmoothedBasis.up[2] + (latestRawBasis.up[2] - skyArSmoothedBasis.up[2]) * k
-          ]
-        });
+        const k = skyArReceivedEvent ? 0.28 : 1.0;
+        skyArSmoothedQuat = SkyEngine.slerpQuat(skyArSmoothedQuat, latestRawQuat, k);
+        skyArSmoothedBasis = SkyEngine.quatToBasis(skyArSmoothedQuat);
       }
       const snap = getSnapshot(currentEph, appState.dayIdx, appState.timeSec);
       const res = renderSkyCanvas(document.getElementById('cv-skyMap'), currentEph, snap, appState, skyArSmoothedBasis);
@@ -7267,7 +7962,15 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
       b.addEventListener('click', () => {
         const key = b.dataset.skylayer;
         appState.skyLayers[key] = !appState.skyLayers[key];
-        b.setAttribute('aria-pressed', appState.skyLayers[key] ? 'true' : 'false');
+        syncSkyLayerButtons();
+        renderCieloTab(getSnapshot(currentEph, appState.dayIdx, appState.timeSec), skyArSmoothedBasis);
+      });
+    });
+    document.querySelectorAll('#skyStage [data-hud-layer]').forEach(b => {
+      b.addEventListener('click', () => {
+        const key = b.dataset.hudLayer;
+        appState.skyLayers[key] = !appState.skyLayers[key];
+        syncSkyLayerButtons();
         renderCieloTab(getSnapshot(currentEph, appState.dayIdx, appState.timeSec), skyArSmoothedBasis);
       });
     });
@@ -7317,6 +8020,24 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
     document.getElementById('rngSkyFovAr')?.addEventListener('input', e => syncFov(e.target.value));
 
     document.getElementById('btnStartAr')?.addEventListener('click', startArSession);
+    document.getElementById('btnHudToggleAr')?.addEventListener('click', startArSession);
+    const chkAutoFs = document.getElementById('chkArAutoFs');
+    if (chkAutoFs) {
+      chkAutoFs.checked = !!appState.skyArAutoFs;
+      chkAutoFs.addEventListener('change', e => {
+        appState.skyArAutoFs = !!e.target.checked;
+      });
+    }
+    const doReanchorNorth = () => {
+      if (!skyArFusion) skyArFusion = SkyEngine.createArFusionState();
+      skyArFusion.anchored = false;
+      skyArFusion.frozen = false;
+      const st = document.getElementById('skyArStatus');
+      if (st) st.textContent = 'Apunta un instante al horizonte para fijar el Norte.';
+      showLocationFeedback('Apunta un instante al horizonte para fijar el Norte.', true, '');
+    };
+    document.getElementById('btnReanchorNorth')?.addEventListener('click', doReanchorNorth);
+    document.getElementById('btnHudReanchor')?.addEventListener('click', doReanchorNorth);
     document.getElementById('chkArSensorsOnly')?.addEventListener('change', e => {
       appState.skyArSensorsOnly = e.target.checked;
       if (appState.skyArActive) {
@@ -7348,28 +8069,12 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
     });
 
     // Pantalla completa (nativa con respaldo pseudo-fullscreen para iPhone Safari)
-    const stage = document.getElementById('skyStage');
-    const btnFs = document.getElementById('btnSkyFullscreen');
-    const btnExitFs = document.getElementById('btnSkyExitFs');
-    const toggleFs = () => {
-      if (!stage) return;
-      if (skyPseudoFs) {
-        setSkyPseudoFs(false);
-        return;
-      }
-      if (document.fullscreenElement === stage) {
-        document.exitFullscreen?.().catch(() => {});
-      } else if (typeof stage.requestFullscreen === 'function') {
-        stage.requestFullscreen().catch(() => setSkyPseudoFs(true));
-      } else {
-        setSkyPseudoFs(true);
-      }
-    };
-    btnFs?.addEventListener('click', toggleFs);
-    btnExitFs?.addEventListener('click', toggleFs);
+    document.getElementById('btnSkyFullscreen')?.addEventListener('click', toggleSkyFullscreen);
+    document.getElementById('btnArFullscreen')?.addEventListener('click', toggleSkyFullscreen);
+    document.getElementById('btnSkyHudFs')?.addEventListener('click', enterSkyFullscreen);
+    document.getElementById('btnSkyExitFs')?.addEventListener('click', exitSkyFullscreen);
     document.addEventListener('fullscreenchange', () => {
-      const inFs = document.fullscreenElement === stage;
-      if (btnExitFs) btnExitFs.hidden = !inFs && !skyPseudoFs;
+      syncSkyFsUi();
       if (appState.activeTab === 'cielo') {
         requestAnimationFrame(() => renderCieloTab(getSnapshot(currentEph, appState.dayIdx, appState.timeSec), skyArSmoothedBasis));
       }
@@ -7377,6 +8082,7 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && skyPseudoFs) setSkyPseudoFs(false);
     });
+    syncSkyFsUi();
 
     // Interacción táctil/ratón sobre el lienzo #cv-skyMap (arrastre, zoom y selección)
     const cv = document.getElementById('cv-skyMap');
@@ -8108,13 +8814,47 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
     }
   }
 
+  let gpsToastTimer = null;
   function showLocationFeedback(text, isInfo, errorCode) {
     const fb = document.getElementById('ctlFeedback');
     if (fb) {
       fb.className = isInfo ? 'ctl-feedback info' : 'ctl-feedback';
       fb.textContent = text;
     }
+    const toast = document.getElementById('gpsToast');
+    if (toast) {
+      if (gpsToastTimer) { clearTimeout(gpsToastTimer); gpsToastTimer = null; }
+      if (text) {
+        toast.textContent = text;
+        toast.className = isInfo ? 'gps-toast' : 'gps-toast is-err';
+        toast.hidden = false;
+        toast.onclick = () => {
+          toast.hidden = true;
+          if (gpsToastTimer) { clearTimeout(gpsToastTimer); gpsToastTimer = null; }
+        };
+        gpsToastTimer = setTimeout(() => {
+          toast.hidden = true;
+          gpsToastTimer = null;
+        }, isInfo ? 4500 : 9000);
+      } else {
+        toast.hidden = true;
+      }
+    }
     compassState.lastLocErrorCode = errorCode || '';
+  }
+
+  function formatGeoErrorEs(err) {
+    const code = err && typeof err.code === 'number' ? err.code : 0;
+    if (code === 1) {
+      return 'Permiso de ubicación denegado. En iPhone revisa Ajustes → Privacidad y seguridad → Localización → Sitios web de Safari (Cuando se use).';
+    }
+    if (code === 2) {
+      return 'Ubicación no disponible ahora mismo. Comprueba que Localización esté activa en el iPhone o prueba cerca de una ventana.';
+    }
+    if (code === 3) {
+      return 'Tiempo agotado al obtener ubicación. Reintenta o acércate a una ventana.';
+    }
+    return 'No se pudo obtener la posición GPS: ' + (err && err.message ? err.message : 'error');
   }
 
   function requestUserLocation() {
@@ -8123,7 +8863,7 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
       showLocationFeedback('Geolocalización no disponible en este navegador.', false, 'UNAVAILABLE');
       return;
     }
-    navigator.geolocation.getCurrentPosition(pos => {
+    const onOk = (pos, provider) => {
       let tz = estimateTzFromLon(pos.coords.longitude);
       try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch (e) {}
       applyGpsLocation({
@@ -8131,13 +8871,28 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
         lon: pos.coords.longitude,
         altitude: typeof pos.coords.altitude === 'number' && isFinite(pos.coords.altitude) ? pos.coords.altitude : 0,
         accuracy: typeof pos.coords.accuracy === 'number' && isFinite(pos.coords.accuracy) ? pos.coords.accuracy : -1,
-        provider: 'web_gps',
+        provider,
         tz,
         timestamp: pos.timestamp || Date.now()
       });
-    }, err => {
-      showLocationFeedback('No se pudo obtener la posición GPS: ' + (err && err.message ? err.message : 'error'), false, 'WEB_ERROR');
-    }, { enableHighAccuracy: true, timeout: 10000 });
+    };
+    navigator.geolocation.getCurrentPosition(
+      pos => onOk(pos, 'web_gps_hi'),
+      err => {
+        const code = err && typeof err.code === 'number' ? err.code : 0;
+        if (code === 2 || code === 3) {
+          showLocationFeedback('GPS preciso sin señal; probando ubicación rápida (Wi-Fi/red)...', true, '');
+          navigator.geolocation.getCurrentPosition(
+            pos2 => onOk(pos2, 'web_gps_net'),
+            err2 => showLocationFeedback(formatGeoErrorEs(err2), false, 'WEB_ERROR_' + (err2 && err2.code ? err2.code : 0)),
+            { enableHighAccuracy: false, timeout: 15000, maximumAge: 120000 }
+          );
+          return;
+        }
+        showLocationFeedback(formatGeoErrorEs(err), false, 'WEB_ERROR_' + code);
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+    );
   }
 
   function applyGpsLocation(data) {
@@ -8582,5 +9337,6 @@ body.sky-pseudo-fs-open .tabs-nav-mobile {
 
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 </script>
+<div class="gps-toast" id="gpsToast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

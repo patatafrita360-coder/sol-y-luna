@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sol-y-luna-v1';
+const CACHE_NAME = 'sol-y-luna-v2';
 const ASSETS = [
   './',
   './index.html',
